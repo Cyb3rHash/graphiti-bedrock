@@ -11,7 +11,7 @@ dependencies = [
     "pydantic-settings>=2.0.0",
     "pyyaml>=6.0.3",
     "typing-extensions>=4.0.0",
-    "boto3>=1.34.0",          # AWS Bedrock client
+    "boto3>=1.43.36",          # AWS Bedrock client
     "structlog>=24.1.0",      # structured logging (if you want it)
     # The following are already dependencies of graphiti-core or pydantic-settings,
     # but you can add them explicitly if you prefer:
