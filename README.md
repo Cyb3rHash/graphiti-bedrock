@@ -1,717 +1,727 @@
 <p align="center">
-  <a href="https://www.getzep.com/">
-    <img src="https://github.com/user-attachments/assets/119c5682-9654-4257-8922-56b7cb8ffd73" width="150" alt="Zep Logo">
-  </a>
+  <img src="images/simple_graph.svg" width="120" alt="Graphiti context graph">
 </p>
 
-<h1 align="center">
-Graphiti
-</h1>
-<h2 align="center">Build Temporal Context Graphs for AI Agents</h2>
+<h1 align="center">Graphiti Bedrock MCP Server</h1>
+<p align="center"><strong>Temporal knowledge-graph memory for AI agents — powered by AWS Bedrock</strong></p>
 
 <div align="center">
 
-[![Lint](https://github.com/getzep/Graphiti/actions/workflows/lint.yml/badge.svg?style=flat)](https://github.com/getzep/Graphiti/actions/workflows/lint.yml)
-[![Unit Tests](https://github.com/getzep/Graphiti/actions/workflows/unit_tests.yml/badge.svg)](https://github.com/getzep/Graphiti/actions/workflows/unit_tests.yml)
-[![MyPy Check](https://github.com/getzep/Graphiti/actions/workflows/typecheck.yml/badge.svg)](https://github.com/getzep/Graphiti/actions/workflows/typecheck.yml)
-
-[![GitHub Repo stars](https://img.shields.io/github/stars/getzep/graphiti)](https://github.com/getzep/graphiti/stargazers)
-[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?&logo=discord&logoColor=white)](https://discord.com/invite/W8Kw6bsgXQ)
-[![arXiv](https://img.shields.io/badge/arXiv-2501.13956-b31b1b.svg?style=flat)](https://arxiv.org/abs/2501.13956)
-[![Release](https://img.shields.io/github/v/release/getzep/graphiti?style=flat&label=Release&color=limegreen)](https://github.com/getzep/graphiti/releases)
-
-</div>
-<div align="center">
-
-<a href="https://trendshift.io/repositories/12986" target="_blank"><img src="https://trendshift.io/api/badge/repositories/12986" alt="getzep%2Fgraphiti | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![AWS Bedrock](https://img.shields.io/badge/AWS-Bedrock-orange.svg)](https://aws.amazon.com/bedrock/)
+[![Neo4j](https://img.shields.io/badge/Neo4j-5.26%2B-008CC1.svg)](https://neo4j.com/)
+[![MCP](https://img.shields.io/badge/MCP-Compatible-purple.svg)](https://modelcontextprotocol.io/)
+[![GitHub Stars](https://img.shields.io/github/stars/Cyb3rHash/graphiti-bedrock?style=social)](https://github.com/Cyb3rHash/graphiti-bedrock/stargazers)
 
 </div>
 
-> [!NOTE]
-> **We're Hiring!** Build context graphs that power reliable, personalized, fast production AI agents.
-> Come build with us — we're hiring Engineers and Developer Relations folks. [View open roles](https://www.getzep.com/careers/).
+> **Derivative work notice:** This repository is a **community-maintained derivative** of the [Graphiti](https://github.com/getzep/graphiti) project by [Zep](https://www.getzep.com). It adds first-class **AWS Bedrock** support to Graphiti's MCP server while preserving compatibility with the upstream architecture. It is **not** the official Graphiti project.
 
-⭐ *Help us reach more developers and grow the Graphiti community. Star this repo!*
+---
 
-&nbsp;
+## Overview
 
-> [!TIP]
-> Check out the new [MCP server for Graphiti](mcp_server/README.md)! Give Claude, Cursor, and other MCP clients powerful
-> context graph-based memory with temporal awareness.
+### What is this?
 
-Graphiti is a framework for building and querying temporal context graphs for AI agents. Unlike static knowledge graphs,
-Graphiti's context graphs track how facts change over time, maintain provenance to source data, and support both
-prescribed and learned ontology — making them purpose-built for agents operating on evolving, real-world data.
+**Graphiti Bedrock MCP Server** exposes [Graphiti](https://github.com/getzep/graphiti)'s temporally-aware knowledge graph through the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). AI assistants in **Cursor**, **Claude Desktop**, and other MCP clients can store, search, and reason over persistent graph memory — without sending data to OpenAI.
 
-Unlike traditional retrieval-augmented generation (RAG) methods, Graphiti continuously integrates user interactions,
-structured and unstructured enterprise data, and external information into a coherent, queryable graph. The framework
-supports incremental data updates, efficient retrieval, and precise historical queries without requiring complete graph
-recomputation, making it suitable for developing interactive, context-aware AI applications.
+Graphiti organizes agent memory as:
 
-Use Graphiti to:
+| Component | Role |
+|-----------|------|
+| **Episodes** | Raw ingested content (conversations, documents, JSON) — the provenance layer |
+| **Entities (nodes)** | People, preferences, procedures, organizations, and other extracted concepts |
+| **Facts (edges)** | Relationships between entities, each with temporal validity windows |
+| **Communities** | Higher-level summaries of related entity clusters |
 
-- Build context graphs that evolve with every interaction — tracking what's true now and what was true before.
-- Give agents rich, structured context instead of flat document chunks or raw chat history.
-- Query across time, meaning, and relationships with hybrid retrieval (semantic + keyword + graph traversal).
+Unlike static RAG pipelines, Graphiti **incrementally updates** the graph as new episodes arrive. When facts change, older facts are invalidated — not deleted — so agents can query what is true *now* or what was true *at a point in time*.
 
-&nbsp;
+### Why AWS Bedrock?
 
-<p align="center">
-    <img src="images/graphiti-graph-intro.gif" alt="Graphiti temporal walkthrough" width="700px">
-</p>
+Many teams already run AI workloads inside AWS and need:
 
-&nbsp;
+- **Data residency** — keep LLM inference and embeddings inside your AWS account
+- **Unified IAM** — authenticate with access keys, session tokens, or instance/task roles
+- **Claude on Bedrock** — use Anthropic models through Bedrock's managed endpoints
+- **Titan embeddings** — generate vectors with Amazon Titan without a separate embedding vendor
 
-## What is a Context Graph?
+This fork wires Bedrock into Graphiti's factory layer so the MCP server can run entirely on AWS for both **LLM extraction** and **semantic search embeddings**.
 
-A **context graph** is a temporal graph of entities, relationships, and facts — like *"Kendra loves Adidas shoes (as of
-March 2026)."* Unlike traditional knowledge graphs, each fact in a context graph has a validity window: when it became
-true, and when (if ever) it was superseded. Entities evolve over time with updated summaries. Everything traces back to
-**episodes** — the raw data that produced it.
+### Why temporal memory?
 
-What makes Graphiti unique is its ability to autonomously build context graphs from unstructured and structured data,
-handling changing relationships while preserving full temporal history.
+Agents that only see the current chat window lose context across sessions. Graphiti gives them:
 
-A context graph contains:
+- **Persistent memory** partitioned by `group_id` (project, user, or domain)
+- **Bi-temporal tracking** — when something was recorded vs. when it actually occurred (`reference_time`)
+- **Hybrid retrieval** — semantic embeddings + keyword (BM25) + graph traversal
+- **Structured extraction** — rich entity types (Preference, Procedure, Requirement, …) configured in YAML
 
-| Component | What it stores |
-|-----------|---------------|
-| **Entities** (nodes) | People, products, policies, concepts — with summaries that evolve over time |
-| **Facts / Relationships** (edges) | Triplets (Entity → Relationship → Entity) with temporal validity windows |
-| **Episodes** (provenance) | Raw data as ingested — the ground truth stream. Every derived fact traces back here |
-| **Custom Types** (ontology) | Developer-defined entity and edge types via Pydantic models |
+### Benefits over OpenAI-only deployments
 
-## Graphiti and Zep
+| OpenAI-only MCP setup | This project (Bedrock) |
+|-----------------------|----------------------|
+| Requires `OPENAI_API_KEY` for LLM + embeddings | Runs on Bedrock Claude + Titan |
+| Data leaves AWS | Inference stays in your AWS region |
+| Single vendor lock-in | Still supports OpenAI, Anthropic API, Gemini, Groq, Azure via config |
+| — | Uses `AsyncAnthropicBedrock` for structured JSON extraction via Claude on Bedrock |
 
-Graphiti is the open-source temporal context graph engine at the core of
-[Zep's](https://www.getzep.com) context infrastructure for AI agents. Zep manages context graphs at scale, providing
-governed, low-latency context retrieval and assembly for production agent deployments.
+---
 
-Using Graphiti, we've demonstrated Zep is
-the [State of the Art in Agent Memory](https://blog.getzep.com/state-of-the-art-agent-memory/).
+## Features
 
-Read our paper: [Zep: A Temporal Knowledge Graph Architecture for Agent Memory](https://arxiv.org/abs/2501.13956).
+| Feature | Status | Notes |
+|---------|--------|-------|
+| AWS Bedrock LLM (Claude) | ✅ | Via `BedrockAnthropicClient` + `anthropic[bedrock]` |
+| AWS Bedrock Embeddings (Titan) | ✅ | Via `BedrockEmbedderClient` + `InvokeModel` |
+| Bedrock factory integration | ✅ | `LLMClientFactory` / `EmbedderFactory` `bedrock` provider |
+| MCP protocol (HTTP + stdio) | ✅ | FastMCP; default HTTP at `/mcp/` |
+| Cursor compatible | ✅ | Streamable HTTP transport |
+| Claude Desktop compatible | ✅ | Via `mcp-remote` gateway |
+| Neo4j backend | ✅ | Default in `config/config.yaml` |
+| FalkorDB backend | ✅ | Docker combined container available |
+| Hybrid search | ✅ | From `graphiti-core` |
+| Temporal knowledge graph | ✅ | Bi-temporal facts, episode provenance |
+| Graph memory tools | ✅ | `add_memory`, `search_nodes`, `search_memory_facts`, … |
+| Rich entity types | ✅ | Preference, Procedure, Requirement, Person, … |
+| Queue-based episode processing | ✅ | Async ingestion with `SEMAPHORE_LIMIT` |
+| OpenAI / Anthropic / Gemini / Groq / Azure | ✅ | Switch providers in `config.yaml` |
+| Docker deployment | ✅ | Neo4j and FalkorDB compose files |
+| Cross-encoder reranking | ❌ | Uses `DummyCrossEncoder` (no reranking) |
+| Bedrock in pre-built Docker image | ⚠️ | Default Docker configs still target OpenAI; use local `.env` + `config.yaml` for Bedrock |
 
-We're excited to open-source Graphiti, believing its potential as a context graph engine reaches far beyond memory
-applications.
+---
 
-<p align="center">
-    <a href="https://arxiv.org/abs/2501.13956"><img src="images/arxiv-screenshot.png" alt="Zep: A Temporal Knowledge Graph Architecture for Agent Memory" width="700px"></a>
-</p>
+## Architecture
 
-## Zep vs Graphiti
+```mermaid
+flowchart TB
+    User["User / Developer"]
+    Cursor["Cursor IDE"]
+    Claude["Claude Desktop\n(via mcp-remote)"]
+    MCP["Graphiti MCP Server\n(FastMCP · port 8000)"]
+    Graphiti["Graphiti Core\n(temporal graph engine)"]
+    BedrockLLM["AWS Bedrock\nClaude (LLM)"]
+    BedrockEmbed["AWS Bedrock\nTitan (Embeddings)"]
+    Neo4j["Neo4j / FalkorDB\n(graph storage)"]
 
-| Aspect | Zep | Graphiti |
-|--------|-----|---------|
-| **What they are** | Managed context graph infrastructure for AI agents | Open-source temporal context graph engine |
-| **Context graphs** | Manages vast numbers of per-user/entity context graphs with governance | Build and query individual context graphs |
-| **User & conversation management** | Built-in users, threads, and message storage | Build your own |
-| **Retrieval & performance** | Pre-configured, production-ready retrieval with sub-200ms performance at scale | Custom implementation required; performance depends on your setup |
-| **Developer tools** | Dashboard with graph visualization, debug logs, API logs; SDKs for Python, TypeScript, and Go | Build your own tools |
-| **Enterprise features** | SLAs, support, security guarantees | Self-managed |
-| **Deployment** | Fully managed or in your cloud | Self-hosted only |
+    User --> Cursor
+    User --> Claude
+    Cursor -->|"HTTP /mcp/"| MCP
+    Claude -->|"stdio → mcp-remote → HTTP"| MCP
+    MCP --> Graphiti
+    Graphiti --> BedrockLLM
+    Graphiti --> BedrockEmbed
+    Graphiti --> Neo4j
+```
 
-### When to choose which
+**Request flow:**
 
-**Choose Zep** if you want a turnkey, enterprise-grade platform with security, performance, and support baked in.
+1. An MCP client calls a tool such as `add_memory` or `search_nodes`.
+2. The MCP server delegates to `graphiti-core`, which may call Bedrock for entity extraction or embedding generation.
+3. Extracted entities and facts are written to Neo4j (or FalkorDB).
+4. Search queries embed the query via Titan, then run hybrid retrieval over the graph.
 
-**Choose Graphiti** if you want a flexible OSS core and you're comfortable building/operating the surrounding system.
+---
 
-## Why Graphiti?
+## Project Structure
 
-Traditional RAG approaches often rely on batch processing and static data summarization, making them inefficient for
-frequently changing data. Graphiti addresses these challenges by providing:
+```
+graphiti-bedrock/
+├── mcp_server/                    # ← Primary focus of this fork
+│   ├── main.py                    # Entry point (wraps graphiti_mcp_server)
+│   ├── pyproject.toml             # MCP server deps (boto3, anthropic[bedrock])
+│   ├── .env.example               # Bedrock + Neo4j environment template
+│   ├── config/
+│   │   ├── config.yaml            # Default Bedrock + Neo4j configuration
+│   │   ├── config-docker-neo4j.yaml
+│   │   ├── config-docker-falkordb.yaml
+│   │   └── mcp_config_stdio_example.json
+│   ├── src/
+│   │   ├── graphiti_mcp_server.py # MCP tools, server lifecycle, health check
+│   │   ├── config/schema.py       # Pydantic config + BedrockProviderConfig
+│   │   ├── services/
+│   │   │   ├── factories.py       # LLM / Embedder / DB factory (bedrock case)
+│   │   │   ├── bedrock_anthropic_client.py  # Active Bedrock LLM client
+│   │   │   ├── bedrock_embedder.py          # Titan embedding client
+│   │   │   ├── bedrock_client.py            # Alternate Converse API client (unused by factory)
+│   │   │   └── queue_service.py
+│   │   ├── models/                # Entity/edge type definitions
+│   │   └── utils/
+│   ├── docker/                    # Dockerfiles + compose files
+│   ├── docs/cursor_rules.md       # Recommended Cursor agent rules
+│   └── tests/                     # MCP integration & factory tests
+├── graphiti_core/                 # Upstream Graphiti library (vendored)
+├── server/                        # Upstream FastAPI REST service (unchanged)
+├── examples/                      # Upstream usage examples
+├── tests/                         # Upstream core library tests
+├── images/                        # Project assets
+├── LICENSE                        # Apache 2.0
+└── README.md                      # This file
+```
 
-- **Temporal Fact Management:** Facts have validity windows. When information changes, old facts are
-  invalidated — not deleted. Query what's true now, or what was true at any point in time.
-- **Episodes & Provenance:** Every entity and relationship traces back to the episodes (raw data) that produced it.
-  Full lineage from derived fact to source.
-- **Prescribed & Learned Ontology:** Define entity and edge types upfront via Pydantic models (prescribed), or let
-  structure emerge from your data (learned). Start simple, evolve as patterns appear.
-- **Incremental Graph Construction:** New data integrates immediately without batch recomputation. The graph evolves
-  in real-time as episodes are ingested.
-- **Hybrid Retrieval:** Combines semantic embeddings, keyword (BM25), and graph traversal for low-latency,
-  high-precision queries without reliance on LLM summarization.
-- **Scalability:** Efficiently manages large datasets with parallel processing, pluggable graph backends, suitable
-  for enterprise workloads.
+---
 
-<p align="center">
-    <img src="/images/graphiti-intro-slides-stock-2.gif" alt="Graphiti structured + unstructured demo" width="700px">
-</p>
+## Requirements
 
-## Graphiti vs. GraphRAG
+| Requirement | Version / detail |
+|-------------|------------------|
+| Python | 3.10 or higher (`mcp_server/.python-version` pins 3.10) |
+| Neo4j | 5.26+ (used in `docker/docker-compose-neo4j.yml`) |
+| FalkorDB | 1.1.2+ (optional alternative backend) |
+| AWS account | With Amazon Bedrock access enabled |
+| Bedrock model access | Enable Claude and Titan models in the Bedrock console for your region |
+| MCP client | Cursor, Claude Desktop, VS Code Copilot, or any MCP-compatible client |
 
-| Aspect | GraphRAG | Graphiti |
-|--------|----------|---------|
-| **Primary Use** | Static document summarization | Dynamic, evolving context for agents |
-| **Data Handling** | Batch-oriented processing | Continuous, incremental updates |
-| **Knowledge Structure** | Entity clusters & community summaries | Temporal context graph — entities, facts with validity windows, episodes, communities |
-| **Retrieval Method** | Sequential LLM summarization | Hybrid semantic, keyword, and graph-based search |
-| **Adaptability** | Low | High |
-| **Temporal Handling** | Basic timestamp tracking | Explicit bi-temporal tracking with automatic fact invalidation |
-| **Contradiction Handling** | LLM-driven summarization judgments | Automatic fact invalidation with temporal history preserved |
-| **Query Latency** | Seconds to tens of seconds | Typically sub-second latency |
-| **Custom Entity Types** | No | Yes, customizable via Pydantic models |
-| **Scalability** | Moderate | High, optimized for large datasets |
+### AWS authentication
 
-Graphiti is specifically designed to address the challenges of dynamic and frequently updated datasets, making it
-particularly suitable for applications requiring real-time interaction and precise historical queries.
+The server uses **boto3** and **AsyncAnthropicBedrock**. Credentials are resolved in this order:
+
+1. Explicit environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, optional `AWS_SESSION_TOKEN`)
+2. Standard AWS credential chain (IAM instance/task role, `~/.aws/credentials`, SSO, etc.)
+
+If access keys are omitted from `.env`, ensure the runtime environment has valid AWS credentials via IAM role or shared credentials file.
+
+---
 
 ## Installation
 
-Requirements:
+All MCP server commands below assume you are in the `mcp_server/` directory.
 
-- Python 3.10 or higher
-- Neo4j 5.26 / FalkorDB 1.1.2 / Amazon Neptune Database Cluster or Neptune Analytics Graph + Amazon OpenSearch
-  Serverless collection (serves as the full text search backend) / Kuzu 0.11.2 (**deprecated**, see below)
-- OpenAI API key (Graphiti defaults to OpenAI for LLM inference and embedding)
-
-> [!IMPORTANT]
-> Graphiti works best with LLM services that support Structured Output (such as OpenAI, Anthropic, and Gemini).
-> Using other services may result in incorrect output schemas and ingestion failures. This is particularly
-> problematic when using smaller models.
-
-Optional:
-
-- Google Gemini, Anthropic, or Groq API key (for alternative LLM providers)
-
-> [!TIP]
-> The simplest way to install Neo4j is via [Neo4j Desktop](https://neo4j.com/download/). It provides a user-friendly
-> interface to manage Neo4j instances and databases.
-> Alternatively, you can use FalkorDB on-premises via Docker and instantly start with the quickstart example:
-> ```
-> docker run -p 6379:6379 -p 3000:3000 -it --rm falkordb/falkordb:latest
-> ```
+### 1. Clone the repository
 
 ```bash
-pip install graphiti-core
+git clone https://github.com/Cyb3rHash/graphiti-bedrock.git
+cd graphiti-bedrock/mcp_server
 ```
 
-or
+### 2. Install with uv (recommended)
 
 ```bash
-uv add graphiti-core
+# Install uv if needed
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Create venv and install dependencies
+uv sync
+
+# Optional: additional LLM/embedder providers (Gemini, Groq, Voyage, …)
+uv sync --extra providers
 ```
 
-### Installing with FalkorDB Support
-
-If you plan to use FalkorDB as your graph database backend, install with the FalkorDB extra:
+### 3. Install with pip
 
 ```bash
-pip install graphiti-core[falkordb]
-
-# or with uv
-uv add graphiti-core[falkordb]
-
-# or embedded version (requires Python 3.12+)
-pip install graphiti-core[falkordblite]
-# or with uv
-uv add graphiti-core[falkordblite]
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
 ```
 
-### Installing with Kuzu Support
+> The MCP server depends on `graphiti-core[falkordb]>=0.29.2`, `boto3>=1.34.0`, `anthropic[bedrock]>=0.107.1`, and `mcp>=1.27.2`.
 
-> [!WARNING]
-> **Kuzu is deprecated** and will be removed in a future release — the upstream Kuzu project is no longer
-> maintained. New projects should use Neo4j or FalkorDB. The driver still ships for now but emits a
-> `DeprecationWarning`.
-
-If you plan to use Kuzu as your graph database backend, install with the Kuzu extra:
+### 4. Configure environment
 
 ```bash
-pip install graphiti-core[kuzu]
-
-# or with uv
-uv add graphiti-core[kuzu]
+cp .env.example .env
+# Edit .env with your AWS and Neo4j credentials
 ```
 
-### Installing with Amazon Neptune Support
+### 5. Start Neo4j
 
-If you plan to use Amazon Neptune as your graph database backend, install with the Amazon Neptune extra:
+**Option A — Docker Compose (recommended):**
 
 ```bash
-pip install graphiti-core[neptune]
-
-# or with uv
-uv add graphiti-core[neptune]
+docker compose -f docker/docker-compose-neo4j.yml up -d neo4j
 ```
 
-### You can also install optional LLM providers as extras:
+**Option B — Neo4j Desktop:** Download from [neo4j.com/download](https://neo4j.com/download/) and create a local database.
+
+**Option C — Standalone Docker:**
 
 ```bash
-# Install with Anthropic support
-pip install graphiti-core[anthropic]
-
-# Install with Groq support
-pip install graphiti-core[groq]
-
-# Install with Google Gemini support
-pip install graphiti-core[google-genai]
-
-# Install with multiple providers
-pip install graphiti-core[anthropic,groq,google-genai]
-
-# Install with FalkorDB and LLM providers
-pip install graphiti-core[falkordb,anthropic,google-genai]
-
-# Install with Amazon Neptune
-pip install graphiti-core[neptune]
+docker run -d \
+  --name neo4j \
+  -p 7474:7474 -p 7687:7687 \
+  -e NEO4J_AUTH=neo4j/your_password \
+  neo4j:5.26.0
 ```
 
-## Default to Low Concurrency; LLM Provider 429 Rate Limit Errors
-
-Graphiti's ingestion pipelines are designed for high concurrency. By default, concurrency is set low to avoid LLM
-Provider 429 Rate Limit Errors. If you find Graphiti slow, please increase concurrency as described below.
-
-Concurrency controlled by the `SEMAPHORE_LIMIT` environment variable. By default, `SEMAPHORE_LIMIT` is set to `10`
-concurrent operations to help prevent `429` rate limit errors from your LLM provider. If you encounter such errors, try
-lowering this value.
-
-If your LLM provider allows higher throughput, you can increase `SEMAPHORE_LIMIT` to boost episode ingestion
-performance.
-
-## Quick Start
-
-> [!IMPORTANT]
-> Graphiti defaults to using OpenAI for LLM inference and embedding. Ensure that an `OPENAI_API_KEY` is set in your
-> environment.
-> Support for Anthropic, Gemini, and Groq is available, too. Other LLM providers — both hosted OpenAI-compatible APIs
-> (DeepSeek, Together, OpenRouter, …) and local servers (Ollama, vLLM, llama.cpp, LM Studio) — may be used via their
-> OpenAI-compatible endpoints; see
-> [Using Graphiti with OpenAI-compatible providers and local LLMs](#using-graphiti-with-openai-compatible-providers-and-local-llms).
-
-For a complete working example, see the [Quickstart Example](examples/quickstart/README.md) in the examples directory.
-The quickstart demonstrates:
-
-1. Connecting to a Neo4j, Amazon Neptune, FalkorDB, or Kuzu database
-2. Initializing Graphiti indices and constraints
-3. Adding episodes to the graph (both text and structured JSON)
-4. Searching for relationships (edges) using hybrid search
-5. Reranking search results using graph distance
-6. Searching for nodes using predefined search recipes
-
-The example is fully documented with clear explanations of each functionality and includes a comprehensive README with
-setup instructions and next steps.
-
-### Running with Docker Compose
-
-You can use Docker Compose to quickly start the required services:
-
-- **Neo4j Docker:**
-
-  ```bash
-  docker compose up
-  ```
-
-  This will start the Neo4j Docker service and related components.
-
-- **FalkorDB Docker:**
-
-  ```bash
-  docker compose --profile falkordb up
-  ```
-
-  This will start the FalkorDB Docker service and related components.
-
-## MCP Server
-
-The `mcp_server` directory contains a Model Context Protocol (MCP) server implementation for Graphiti. This server
-allows AI assistants to interact with Graphiti's context graph capabilities through the MCP protocol.
-
-Key features of the MCP server include:
-
-- Episode management (add, retrieve, delete)
-- Entity management and relationship handling
-- Semantic and hybrid search capabilities
-- Group management for organizing related data
-- Graph maintenance operations
-
-The MCP server can be deployed using Docker with Neo4j, making it easy to integrate Graphiti into your AI assistant
-workflows.
-
-For detailed setup instructions and usage examples, see the [MCP server README](mcp_server/README.md).
-
-## REST Service
-
-The `server` directory contains an API service for interacting with the Graphiti API. It is built using FastAPI.
-
-Please see the [server README](server/README.md) for more information.
-
-## Optional Environment Variables
-
-In addition to the Neo4j and OpenAi-compatible credentials, Graphiti also has a few optional environment variables.
-If you are using one of our supported models, such as Anthropic or Voyage models, the necessary environment variables
-must be set.
-
-### Database Configuration
-
-Database names are configured directly in the driver constructors:
-
-- **Neo4j**: Database name defaults to `neo4j` (hardcoded in Neo4jDriver)
-- **FalkorDB**: Database name defaults to `default_db` (hardcoded in FalkorDriver)
-
-As of v0.17.0, if you need to customize your database configuration, you can instantiate a database driver and pass it
-to the Graphiti constructor using the `graph_driver` parameter.
-
-#### Neo4j with Custom Database Name
-
-```python
-from graphiti_core import Graphiti
-from graphiti_core.driver.neo4j_driver import Neo4jDriver
-
-# Create a Neo4j driver with custom database name
-driver = Neo4jDriver(
-    uri="bolt://localhost:7687",
-    user="neo4j",
-    password="password",
-    database="my_custom_database"  # Custom database name
-)
-
-# Pass the driver to Graphiti
-graphiti = Graphiti(graph_driver=driver)
-```
-
-#### FalkorDB with Custom Database Name
-
-```python
-from graphiti_core import Graphiti
-from graphiti_core.driver.falkordb_driver import FalkorDriver
-
-# Create a FalkorDB driver with custom database name
-driver = FalkorDriver(
-    host="localhost",
-    port=6379,
-    username="falkor_user",  # Optional
-    password="falkor_password",  # Optional
-    database="my_custom_graph"  # Custom database name
-)
-
-# Or use embedded FalkorDB Lite (requires Python 3.12+)
-# from redislite.async_falkordb_client import AsyncFalkorDB
-# falkordb_client = AsyncFalkorDB(dbfilename='/path/to/database.db')
-# driver = FalkorDriver(falkor_db=falkordb_client)
-
-# Pass the driver to Graphiti
-graphiti = Graphiti(graph_driver=driver)
-```
-
-#### Kuzu
-
-> [!WARNING]
-> Kuzu is **deprecated** (upstream project unmaintained) and will be removed in a future release. Prefer Neo4j or
-> FalkorDB.
-
-```python
-from graphiti_core import Graphiti
-from graphiti_core.driver.kuzu_driver import KuzuDriver
-
-# Create a Kuzu driver
-driver = KuzuDriver(db="/tmp/graphiti.kuzu")
-
-# Pass the driver to Graphiti
-graphiti = Graphiti(graph_driver=driver)
-```
-
-#### Amazon Neptune
-
-```python
-from graphiti_core import Graphiti
-from graphiti_core.driver.neptune_driver import NeptuneDriver
-
-# Create a Neptune driver
-driver = NeptuneDriver(
-    host='<NEPTUNE_ENDPOINT>',
-    aoss_host='<AMAZON_OPENSEARCH_SERVERLESS_HOST>',
-    port=8182,      # Optional, defaults to 8182
-    aoss_port=443,  # Optional, defaults to 443
-)
-
-# Pass the driver to Graphiti
-graphiti = Graphiti(graph_driver=driver)
-```
-
-Contributing a new graph backend? See [Adding a graph driver](CONTRIBUTING.md#adding-a-graph-driver).
-
-## Using Graphiti with Azure OpenAI
-
-Graphiti supports Azure OpenAI for both LLM inference and embeddings using Azure's OpenAI v1 API compatibility layer.
-
-### Quick Start
-
-```python
-from openai import AsyncOpenAI
-from graphiti_core import Graphiti
-from graphiti_core.llm_client.azure_openai_client import AzureOpenAILLMClient
-from graphiti_core.llm_client.config import LLMConfig
-from graphiti_core.embedder.azure_openai import AzureOpenAIEmbedderClient
-
-# Initialize Azure OpenAI client using the standard OpenAI client
-# with Azure's v1 API endpoint
-azure_client = AsyncOpenAI(
-    base_url="https://your-resource-name.openai.azure.com/openai/v1/",
-    api_key="your-api-key",
-)
-
-# Create LLM and Embedder clients
-llm_client = AzureOpenAILLMClient(
-    azure_client=azure_client,
-    config=LLMConfig(model="gpt-5-mini", small_model="gpt-5-mini")  # Your Azure deployment name
-)
-embedder_client = AzureOpenAIEmbedderClient(
-    azure_client=azure_client,
-    model="text-embedding-3-small"  # Your Azure embedding deployment name
-)
-
-# Initialize Graphiti with Azure OpenAI clients
-graphiti = Graphiti(
-    "bolt://localhost:7687",
-    "neo4j",
-    "password",
-    llm_client=llm_client,
-    embedder=embedder_client,
-)
-
-# Now you can use Graphiti with Azure OpenAI
-```
-
-**Key Points:**
-
-- Use the standard `AsyncOpenAI` client with Azure's v1 API endpoint format:
-  `https://your-resource-name.openai.azure.com/openai/v1/`
-- The deployment names (e.g., `gpt-5-mini`, `text-embedding-3-small`) should match your Azure OpenAI deployment names
-- See `examples/azure-openai/` for a complete working example
-
-Make sure to replace the placeholder values with your actual Azure OpenAI credentials and deployment names.
-
-## Using Graphiti with Google Gemini
-
-Graphiti supports Google's Gemini models for LLM inference, embeddings, and cross-encoding/reranking. To use Gemini,
-you'll need to configure the LLM client, embedder, and the cross-encoder with your Google API key.
-
-Install Graphiti:
+---
+
+## Configuration
+
+Configuration is loaded from **`config/config.yaml`**, overridden by **environment variables**, then **CLI flags**. Set `CONFIG_PATH` to use a different YAML file.
+
+### Bedrock & AWS variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `AWS_REGION` | Yes | `us-east-1` in YAML | AWS region where Bedrock is enabled |
+| `AWS_ACCESS_KEY_ID` | No* | — | IAM access key; omit when using instance/task role |
+| `AWS_SECRET_ACCESS_KEY` | No* | — | IAM secret key |
+| `AWS_SESSION_TOKEN` | No | — | Temporary session token (STS/SSO) |
+| `LLM_PROVIDER` | No | `bedrock` | Active LLM provider (`bedrock`, `openai`, `anthropic`, …) |
+| `EMBEDDER_PROVIDER` | No | `bedrock` | Active embedder provider |
+| `BEDROCK_MODEL` | No | `anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock model ID for LLM calls |
+| `BEDROCK_SMALL_MODEL` | No | Same as `BEDROCK_MODEL` | Smaller/fallback model for lightweight tasks |
+| `BEDROCK_TEMPERATURE` | No | `0.1` | Generation temperature |
+| `BEDROCK_MAX_TOKENS` | No | `4096` | Max output tokens per LLM call |
+| `BEDROCK_EMBEDDING_MODEL` | No | `amazon.titan-embed-text-v2:0` | Titan embedding model ID |
+| `BEDROCK_EMBEDDING_DIMENSIONS` | No | `1024` | Embedding vector dimensions |
+
+\*Required unless the host provides credentials through the AWS default chain.
+
+### Neo4j variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `NEO4J_URI` | Yes | `bolt://localhost:7687` | Bolt connection URI |
+| `NEO4J_USER` | No | `neo4j` | Database username |
+| `NEO4J_PASSWORD` | Yes | — | Database password |
+| `NEO4J_DATABASE` | No | `neo4j` | Database name |
+| `USE_PARALLEL_RUNTIME` | No | `false` | Neo4j parallel runtime (Enterprise) |
+
+### Application variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `GRAPHITI_GROUP_ID` | No | `main` | Namespace for graph data |
+| `SEMAPHORE_LIMIT` | No | `10` | Max concurrent episode processing jobs |
+| `CONFIG_PATH` | No | `config/config.yaml` | Path to YAML configuration |
+| `GRAPHITI_TELEMETRY_ENABLED` | No | `true` | Set `false` to disable anonymous telemetry |
+
+### FalkorDB variables (optional)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `FALKORDB_URI` | `redis://localhost:6379` | Redis/FalkorDB URI |
+| `FALKORDB_PASSWORD` | — | Password if required |
+| `FALKORDB_DATABASE` | `default_db` | Graph database name |
+
+### Example `.env` for Bedrock + Neo4j
 
 ```bash
-uv add "graphiti-core[google-genai]"
+# AWS Bedrock
+AWS_REGION=us-east-2
+AWS_ACCESS_KEY_ID=AKIA...
+AWS_SECRET_ACCESS_KEY=...
 
-# or
+LLM_PROVIDER=bedrock
+EMBEDDER_PROVIDER=bedrock
+BEDROCK_MODEL=us.anthropic.claude-haiku-4-5-20251003-v1:0
+BEDROCK_SMALL_MODEL=us.anthropic.claude-haiku-4-5-20251003-v1:0
+BEDROCK_TEMPERATURE=0.1
+BEDROCK_MAX_TOKENS=4096
+BEDROCK_EMBEDDING_MODEL=amazon.titan-embed-text-v2:0
+BEDROCK_EMBEDDING_DIMENSIONS=1024
 
-pip install "graphiti-core[google-genai]"
+# Neo4j
+NEO4J_URI=bolt://localhost:7687
+NEO4J_USER=neo4j
+NEO4J_PASSWORD=your_password
+
+# Concurrency
+SEMAPHORE_LIMIT=5
+GRAPHITI_TELEMETRY_ENABLED=false
 ```
 
-```python
-from graphiti_core import Graphiti
-from graphiti_core.llm_client.gemini_client import GeminiClient, LLMConfig
-from graphiti_core.embedder.gemini import GeminiEmbedder, GeminiEmbedderConfig
-from graphiti_core.cross_encoder.gemini_reranker_client import GeminiRerankerClient
+### YAML configuration
 
-# Google API key configuration
-api_key = "<your-google-api-key>"
+The shipped `config/config.yaml` sets Bedrock as the default LLM and embedder provider and Neo4j as the database:
 
-# Initialize Graphiti with Gemini clients
-graphiti = Graphiti(
-    "bolt://localhost:7687",
-    "neo4j",
-    "password",
-    llm_client=GeminiClient(
-        config=LLMConfig(
-            api_key=api_key,
-            model="gemini-2.0-flash"
-        )
-    ),
-    embedder=GeminiEmbedder(
-        config=GeminiEmbedderConfig(
-            api_key=api_key,
-            embedding_model="embedding-001"
-        )
-    ),
-    cross_encoder=GeminiRerankerClient(
-        config=LLMConfig(
-            api_key=api_key,
-            model="gemini-2.5-flash-lite"
-        )
-    )
-)
+```yaml
+llm:
+  provider: "bedrock"
+  model: ${BEDROCK_MODEL:anthropic.claude-haiku-4-5-20251001-v1:0}
 
-# Now you can use Graphiti with Google Gemini for all components
+embedder:
+  provider: "bedrock"
+  model: ${BEDROCK_EMBEDDING_MODEL:amazon.titan-embed-text-v2:0}
+  dimensions: ${BEDROCK_EMBEDDING_DIMENSIONS:1024}
+
+database:
+  provider: "neo4j"
 ```
 
-The Gemini reranker uses the `gemini-2.5-flash-lite` model by default, which is optimized for
-cost-effective and low-latency classification tasks. It uses the same boolean classification approach as the OpenAI
-reranker, leveraging Gemini's log probabilities feature to rank passage relevance.
+Switch back to OpenAI at any time by changing `provider` values and supplying `OPENAI_API_KEY`.
 
-## Using Graphiti with OpenAI-compatible providers and local LLMs
+---
 
-Graphiti can use any OpenAI-compatible `/v1` endpoint for LLM inference via `OpenAIGenericClient` — both **hosted
-providers** (DeepSeek, Together, OpenRouter, Fireworks, etc.) and **local servers** (Ollama, vLLM, llama.cpp, LM
-Studio). Local servers are ideal for privacy-focused applications or avoiding API costs. The example below uses Ollama;
-for any other provider, point `base_url` at its endpoint and set the appropriate `api_key` and `model`.
+## Running
 
-**Note:** Use `OpenAIGenericClient` (not `OpenAIClient`) for these endpoints. It is optimized for local models with a
-higher default max token limit (16K vs 8K) and handles structured outputs across compatible providers.
-
-Install the models:
+### Start the MCP server
 
 ```bash
-ollama pull deepseek-r1:7b # LLM
-ollama pull nomic-embed-text # embeddings
+cd mcp_server
+uv run main.py
 ```
 
-```python
-from graphiti_core import Graphiti
-from graphiti_core.llm_client.config import LLMConfig
-from graphiti_core.llm_client.openai_generic_client import OpenAIGenericClient
-from graphiti_core.embedder.openai import OpenAIEmbedder, OpenAIEmbedderConfig
-from graphiti_core.cross_encoder.openai_reranker_client import OpenAIRerankerClient
-
-# Configure Ollama LLM client
-llm_config = LLMConfig(
-    api_key="ollama",  # Ollama doesn't require a real API key, but some placeholder is needed
-    model="deepseek-r1:7b",
-    small_model="deepseek-r1:7b",
-    base_url="http://localhost:11434/v1",  # Ollama's OpenAI-compatible endpoint
-)
-
-llm_client = OpenAIGenericClient(config=llm_config)
-
-# Initialize Graphiti with Ollama clients
-graphiti = Graphiti(
-    "bolt://localhost:7687",
-    "neo4j",
-    "password",
-    llm_client=llm_client,
-    embedder=OpenAIEmbedder(
-        config=OpenAIEmbedderConfig(
-            api_key="ollama",  # Placeholder API key
-            embedding_model="nomic-embed-text",
-            embedding_dim=768,
-            base_url="http://localhost:11434/v1",
-        )
-    ),
-    cross_encoder=OpenAIRerankerClient(client=llm_client, config=llm_config),
-)
-
-# Now you can use Graphiti with local Ollama models
-```
-
-Ensure Ollama is running (`ollama serve`) and that you have pulled the models you want to use.
-
-### Structured output and small models
-
-Graphiti depends on structured (JSON) output for entity/edge extraction and deduplication, and works best with models
-and providers that reliably honor it (OpenAI, Anthropic, Gemini). Reliability varies across OpenAI-compatible providers and
-especially on smaller or local models, so `OpenAIGenericClient` exposes a `structured_output_mode`:
-
-- `"json_schema"` (default): requests native structured output via `response_format`. Best on capable models and
-  providers that enforce the schema via constrained decoding.
-- `"json_object"`: requests plain-JSON mode and injects the schema into the prompt instead. Use this for
-  providers/models that don't reliably honor `json_schema` — including some local servers that accept the `json_schema`
-  request but don't actually constrain output to it, where `json_object` can be *more* reliable.
-
-When using smaller or local models:
-
-- Prefer the most capable model you can run. Very small models frequently emit JSON that doesn't match the requested
-  schema, which surfaces as extraction failures.
-- Responses wrapped in Markdown ` ```json ` code fences are stripped automatically.
-- Keep `SEMAPHORE_LIMIT` low (see [above](#default-to-low-concurrency-llm-provider-429-rate-limit-errors)) — local
-  servers and some providers have limited concurrency.
-
-## Documentation
-
-- [Guides and API documentation](https://help.getzep.com/graphiti).
-- [Quick Start](https://help.getzep.com/graphiti/graphiti/quick-start)
-- [Building an agent with LangChain's LangGraph and Graphiti](https://help.getzep.com/graphiti/integrations/lang-graph-agent)
-
-## Telemetry
-
-Graphiti collects anonymous usage statistics to help us understand how the framework is being used and improve it for
-everyone. We believe transparency is important, so here's exactly what we collect and why.
-
-### What We Collect
-
-When you initialize a Graphiti instance, we collect:
-
-- **Anonymous identifier**: A randomly generated UUID stored locally in `~/.cache/graphiti/telemetry_anon_id`
-- **System information**: Operating system, Python version, and system architecture
-- **Graphiti version**: The version you're using
-- **Configuration choices**:
-  - LLM provider type (OpenAI, Azure, Anthropic, etc.)
-  - Database backend (Neo4j, FalkorDB, Kuzu, Amazon Neptune Database or Neptune Analytics)
-  - Embedder provider (OpenAI, Azure, Voyage, etc.)
-
-### What We Don't Collect
-
-We are committed to protecting your privacy. We **never** collect:
-
-- Personal information or identifiers
-- API keys or credentials
-- Your actual data, queries, or graph content
-- IP addresses or hostnames
-- File paths or system-specific information
-- Any content from your episodes, nodes, or edges
-
-### Why We Collect This Data
-
-This information helps us:
-
-- Understand which configurations are most popular to prioritize support and testing
-- Identify which LLM and database providers to focus development efforts on
-- Track adoption patterns to guide our roadmap
-- Ensure compatibility across different Python versions and operating systems
-
-By sharing this anonymous information, you help us make Graphiti better for everyone in the community.
-
-### View the Telemetry Code
-
-The Telemetry code [may be found here](graphiti_core/telemetry/telemetry.py).
-
-### How to Disable Telemetry
-
-Telemetry is **opt-out** and can be disabled at any time. To disable telemetry collection:
-
-**Option 1: Environment Variable**
+Equivalent explicit forms:
 
 ```bash
-export GRAPHITI_TELEMETRY_ENABLED=false
+uv run python main.py
+uv run main.py --config config/config.yaml
+uv run main.py --database-provider neo4j --transport http
 ```
 
-**Option 2: Set in your shell profile**
+### Startup behavior
+
+On launch the server:
+
+1. Loads configuration from YAML, `.env`, and CLI overrides
+2. Creates Bedrock LLM (`BedrockAnthropicClient`) and embedder (`BedrockEmbedderClient`) via factories
+3. Connects to Neo4j (or FalkorDB) and runs `build_indices_and_constraints()`
+4. Clears stale embedding properties if using the Bedrock embedder (`repair_embeddings`)
+5. Registers MCP tools and binds HTTP transport
+
+Expected log output:
+
+```
+Running MCP server with streamable HTTP transport on 0.0.0.0:8000
+MCP Endpoint: http://localhost:8000/mcp/
+Using LLM provider: bedrock / anthropic.claude-haiku-4-5-20251001-v1:0
+Using Embedder provider: bedrock
+```
+
+### Health check
 
 ```bash
-# For bash users (~/.bashrc or ~/.bash_profile)
-echo 'export GRAPHITI_TELEMETRY_ENABLED=false' >> ~/.bashrc
-
-# For zsh users (~/.zshrc)
-echo 'export GRAPHITI_TELEMETRY_ENABLED=false' >> ~/.zshrc
+curl http://localhost:8000/health
+# {"status":"healthy","service":"graphiti-mcp"}
 ```
 
-**Option 3: Set for a specific Python session**
+### Docker (Neo4j + MCP)
 
-```python
-import os
-
-os.environ['GRAPHITI_TELEMETRY_ENABLED'] = 'false'
-
-# Then initialize Graphiti as usual
-from graphiti_core import Graphiti
-
-graphiti = Graphiti(...)
+```bash
+cd mcp_server
+cp .env.example .env   # configure Bedrock credentials
+docker compose -f docker/docker-compose-neo4j.yml up
 ```
 
-Telemetry is automatically disabled during test runs (when `pytest` is detected).
+> **Note:** The Docker Neo4j compose file mounts `config-docker-neo4j.yaml`, which defaults to OpenAI. For Bedrock in Docker, either mount `config/config.yaml` instead or add Bedrock environment variables and update the mounted config.
 
-### Technical Details
+### stdio transport (Claude Desktop direct)
 
-- Telemetry uses PostHog for anonymous analytics collection
-- All telemetry operations are designed to fail silently - they will never interrupt your application or affect Graphiti
-  functionality
-- The anonymous ID is stored locally and is not tied to any personal information
+```bash
+uv run main.py --transport stdio
+```
+
+---
+
+## Cursor Setup
+
+### 1. Start the server
+
+```bash
+cd mcp_server && uv run main.py --group-id my_project
+```
+
+### 2. Add MCP configuration
+
+Create or edit `~/.cursor/mcp.json` (or your project's `.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "graphiti-bedrock": {
+      "url": "http://localhost:8000/mcp/"
+    }
+  }
+}
+```
+
+### 3. stdio alternative (no HTTP)
+
+```json
+{
+  "mcpServers": {
+    "graphiti-bedrock": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/absolute/path/to/graphiti-bedrock/mcp_server",
+        "main.py",
+        "--transport",
+        "stdio"
+      ],
+      "env": {
+        "AWS_REGION": "us-east-2",
+        "AWS_ACCESS_KEY_ID": "YOUR_KEY",
+        "AWS_SECRET_ACCESS_KEY": "YOUR_SECRET",
+        "LLM_PROVIDER": "bedrock",
+        "EMBEDDER_PROVIDER": "bedrock",
+        "NEO4J_URI": "bolt://localhost:7687",
+        "NEO4J_USER": "neo4j",
+        "NEO4J_PASSWORD": "your_password"
+      }
+    }
+  }
+}
+```
+
+### 4. Add agent rules
+
+Copy guidance from [`mcp_server/docs/cursor_rules.md`](mcp_server/docs/cursor_rules.md) into Cursor **User Rules** so agents search memory before acting and persist preferences/procedures with `add_memory`.
+
+---
+
+## Claude Desktop Setup
+
+Claude Desktop does not natively support HTTP MCP transport. Use the [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) bridge.
+
+### 1. Start the Graphiti MCP server
+
+```bash
+cd mcp_server && uv run main.py
+```
+
+### 2. Configure Claude Desktop
+
+Edit `claude_desktop_config.json`:
+
+- **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "graphiti-bedrock": {
+      "command": "npx",
+      "args": [
+        "mcp-remote",
+        "http://localhost:8000/mcp/"
+      ]
+    }
+  }
+}
+```
+
+### 3. Restart Claude Desktop
+
+After restart, Graphiti tools (`add_memory`, `search_nodes`, …) appear in Claude's tool list.
+
+---
+
+## Supported Models
+
+Models below appear in this repository's configuration and client code. **You must enable each model in the AWS Bedrock console** for your account and region before use.
+
+### LLM — Anthropic Claude on Bedrock
+
+| Model ID | Source | Role |
+|----------|--------|------|
+| `anthropic.claude-haiku-4-5-20251001-v1:0` | `config/config.yaml` default | Primary LLM |
+| `us.anthropic.claude-haiku-4-5-20251003-v1:0` | `.env.example` | Cross-region inference profile example |
+
+Any Claude model ID supported by `AsyncAnthropicBedrock` in your region can be set via `BEDROCK_MODEL`. The active client is `BedrockAnthropicClient`, which extends Graphiti's `AnthropicClient` for structured JSON extraction.
+
+> **Implementation note:** `BedrockLLMClient` in `bedrock_client.py` provides an alternate Bedrock **Converse API** implementation but is **not** wired into `LLMClientFactory`. The factory uses `BedrockAnthropicClient`.
+
+### Embeddings — Amazon Titan
+
+| Model ID | Default | Dimensions |
+|----------|---------|------------|
+| `amazon.titan-embed-text-v2:0` | Yes | 1024 (configurable via `BEDROCK_EMBEDDING_DIMENSIONS`) |
+
+The embedder calls `bedrock-runtime:InvokeModel` with `{"inputText": "..."}` and normalizes vectors to plain Python floats for Neo4j compatibility.
+
+---
+
+## AWS IAM Permissions
+
+Minimum IAM policy for the credentials used by this server:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "BedrockInvoke",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:*::foundation-model/anthropic.*",
+        "arn:aws:bedrock:*::foundation-model/amazon.titan-embed-*"
+      ]
+    },
+    {
+      "Sid": "BedrockConverse",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:Converse",
+        "bedrock:ConverseStream"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:*::foundation-model/anthropic.*"
+      ]
+    }
+  ]
+}
+```
+
+Also ensure your account has **model access** enabled in **Amazon Bedrock → Model access** for the specific Claude and Titan models in your region.
+
+For cross-region inference profiles (model IDs prefixed with `us.`, `eu.`, etc.), consult [AWS Bedrock inference profile documentation](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html) and scope `Resource` ARNs accordingly.
+
+---
+
+## Neo4j Setup
+
+**Docker (recommended):**
+
+```bash
+cd mcp_server && docker compose -f docker/docker-compose-neo4j.yml up -d neo4j
+```
+
+Default: `neo4j` / `demodemo`, Browser at [localhost:7474](http://localhost:7474), Bolt at `bolt://localhost:7687`.
+
+Set `NEO4J_URI`, `NEO4J_USER`, and `NEO4J_PASSWORD` in `.env`. Graphiti creates indices automatically via `build_indices_and_constraints()` on startup — no manual Cypher required.
+
+---
+
+## Example Usage
+
+```bash
+# 1. Start Neo4j
+cd mcp_server && docker compose -f docker/docker-compose-neo4j.yml up -d neo4j
+
+# 2. Configure and run MCP server
+cp .env.example .env && uv sync && uv run main.py
+
+# 3. Verify, then connect Cursor (see Cursor Setup)
+curl http://localhost:8000/health
+```
+
+Ask the agent to remember a preference — it calls `add_memory`, Graphiti extracts entities via Bedrock Claude, embeds with Titan, and writes to Neo4j. Search with `search_nodes` or `search_memory_facts`.
+
+**Test scripts** (server must be running on port 8000):
+
+```bash
+uv run python test_full_integration.py   # full MCP tool workflow
+uv run python test_embedder.py           # Titan embedding smoke test
+```
+
+---
+
+## MCP Tools
+
+| Tool | Description |
+|------|-------------|
+| `add_memory` | Ingest an episode (text, message, or JSON) into the graph |
+| `add_triplet` | Add a single fact directly without LLM extraction |
+| `search_nodes` | Hybrid search over entities; filter by `entity_types` |
+| `search_memory_facts` | Search facts (edges); filter by date range |
+| `summarize_saga` | Generate or refresh a saga summary |
+| `build_communities` | Detect communities and produce summaries |
+| `get_episode_entities` | Trace entities/facts created by episodes |
+| `get_episodes` | Retrieve recent episodes for a group |
+| `get_entity_edge` | Fetch a fact by UUID |
+| `delete_episode` | Delete episode and cascade orphaned entities |
+| `delete_entity_edge` | Delete a single fact |
+| `clear_graph` | Clear all data for given group IDs |
+| `get_status` | Server and database connection status |
+
+---
+
+## Bedrock Implementation Details
+
+| Component | File | Role |
+|-----------|------|------|
+| `BedrockAnthropicClient` | `src/services/bedrock_anthropic_client.py` | LLM via `AsyncAnthropicBedrock`; structured JSON extraction |
+| `BedrockEmbedderClient` | `src/services/bedrock_embedder.py` | Titan embeddings; `repair_embeddings` on startup |
+| `BedrockLLMClient` | `src/services/bedrock_client.py` | Alternate Converse API client — **not used by factory** |
+| `BedrockProviderConfig` | `src/config/schema.py` | Maps env vars to nested YAML config |
+| Factories | `src/services/factories.py` | `case 'bedrock'` branches for LLM and embedder |
+
+Set `llm.provider` / `embedder.provider` to `bedrock` in YAML or via `LLM_PROVIDER` / `EMBEDDER_PROVIDER` env vars. CLI `--llm-provider` does not yet list `bedrock` — use YAML/env.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| Bedrock `AccessDeniedException` | Enable models in Bedrock console; verify IAM includes `InvokeModel` + `Converse` |
+| Neo4j connection refused | Start Neo4j via compose; check `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` |
+| `NoCredentialsError` | Set AWS keys in `.env` or attach an IAM role to the runtime |
+| Bedrock throttling | Lower `SEMAPHORE_LIMIT` (try `3`) |
+| Empty search after `add_memory` | Wait for async processing; check logs for JSON extraction errors |
+| Neo4j vector type errors | Restart server — `repair_embeddings` clears stale embeddings on startup |
+| Cursor won't connect | Verify `curl http://localhost:8000/health`; use exact URL `http://localhost:8000/mcp/` |
+| Claude Desktop tools missing | Confirm `mcp-remote` reaches the server; restart Claude after config edits |
+| LLM client fails at startup | Check `AWS_REGION` and model access; run `uv run python test_embedder.py` |
+
+---
+
+## FAQ
+
+**Is this the official Graphiti project?** No — it is a community derivative at [Cyb3rHash/graphiti-bedrock](https://github.com/Cyb3rHash/graphiti-bedrock). Upstream: [getzep/graphiti](https://github.com/getzep/graphiti).
+
+**Do I need OpenAI?** No, when both providers are set to `bedrock`.
+
+**Which Bedrock LLM client runs?** `BedrockAnthropicClient` via the factory. `BedrockLLMClient` (Converse API) exists but is not wired in.
+
+**FalkorDB instead of Neo4j?** Set `database.provider: falkordb` or `--database-provider falkordb`.
+
+**Reranking?** Not with Bedrock defaults — `DummyCrossEncoder` is used.
+
+**Namespace memory?** Set `GRAPHITI_GROUP_ID` or `--group-id`.
+
+**Telemetry?** Anonymous stats from graphiti-core; disable with `GRAPHITI_TELEMETRY_ENABLED=false`.
+
+---
+
+## Roadmap
+
+Community improvements under consideration:
+
+- [ ] Bedrock-first Docker Compose config (mount `config.yaml` with Bedrock defaults)
+- [ ] Add `bedrock` to CLI `--llm-provider` / `--embedder-provider` choices
+- [ ] Bedrock cross-region inference profile documentation and CI smoke tests
+- [ ] Optional Bedrock reranker integration (replace `DummyCrossEncoder`)
+- [ ] Consolidate or remove unused `BedrockLLMClient` (Converse API path)
+- [ ] Upstream contribution path for Bedrock support in official Graphiti MCP server
+
+---
 
 ## Contributing
 
-We encourage and appreciate all forms of contributions, whether it's code, documentation, addressing GitHub Issues, or
-answering questions in the Graphiti Discord channel. For detailed guidelines on code contributions, please refer
-to [CONTRIBUTING](CONTRIBUTING.md).
+1. Fork [github.com/Cyb3rHash/graphiti-bedrock](https://github.com/Cyb3rHash/graphiti-bedrock)
+2. Branch, implement (Bedrock code lives in `mcp_server/src/`), test:
+   ```bash
+   cd mcp_server && uv sync --group dev && uv run pytest tests/ -m "not integration"
+   uv run ruff check src tests && uv run ruff format src tests
+   ```
+3. Open a PR with description and test plan
 
-## Support
+Style: Python 3.10+, 100-char lines, single quotes, Ruff + Pyright. Upstream core issues → [getzep/graphiti](https://github.com/getzep/graphiti/issues).
 
-Join the [Zep Discord server](https://discord.com/invite/W8Kw6bsgXQ) and make your way to the **#Graphiti** channel!
+---
+
+## Credits
+
+This project builds on **[Graphiti](https://github.com/getzep/graphiti)** — an open-source temporal context graph engine developed by **[Zep](https://www.getzep.com)**.
+
+| Resource | Link |
+|----------|------|
+| Original Graphiti repository | [github.com/getzep/graphiti](https://github.com/getzep/graphiti) |
+| Graphiti documentation | [help.getzep.com/graphiti](https://help.getzep.com/graphiti/graphiti/overview) |
+| Research paper | [Zep: A Temporal Knowledge Graph Architecture for Agent Memory (arXiv:2501.13956)](https://arxiv.org/abs/2501.13956) |
+| Original MCP server | [mcp_server/README.md](mcp_server/README.md) |
+
+**Graphiti Bedrock** is a derivative work that adds AWS Bedrock LLM and embedding support to the MCP server. All credit for the core graph engine, retrieval pipeline, and MCP tool design belongs to the Graphiti and Zep teams and contributors.
+
+---
+
+## License
+
+This project is licensed under the **Apache License 2.0** — the same license as the upstream Graphiti project. See [LICENSE](LICENSE) for the full text.
+
+```
+Copyright 2024, Zep Software, Inc.  (upstream Graphiti components)
+```
+
+Derivative Bedrock integration code in this repository is contributed under the same Apache 2.0 license.
