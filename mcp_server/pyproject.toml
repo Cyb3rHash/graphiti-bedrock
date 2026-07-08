@@ -18,7 +18,7 @@ dependencies = [
     "pydantic>=2.0.0",
     "python-dotenv>=1.0.0",
     "tenacity>=8.0.0",
-    "neo4j>=5.0.0",           # graphiti-core[falkordb] pulls neo4j anyway, but explicit is fine
+    "neo4j>=6.2.0",           # graphiti-core[falkordb] pulls neo4j anyway, but explicit is fine
     "anthropic[bedrock]>=0.107.1",
 ]
 
